@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile - College Complaint System</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🎓 College Complaint Management System</div>
+    <div class="user-info" id="navUserName">Hello, Student</div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <a href="dashboard.html">🏠 Dashboard</a>
+      <a href="submit.html">📝 Submit Complaint</a>
+      <a href="complaints.html">📋 My Complaints</a>
+      <a href="track.html">🔍 Status Tracking</a>
+      <a href="profile.html" class="active">👤 Profile</a>
+      <a href="#" onclick="logout()">🚪 Logout</a>
+    </aside>
+
+    <main class="main-content">
+      <div class="card" style="max-width:600px;">
+        <h2 style="margin-bottom:16px;">👤 My Profile</h2>
+        <p style="margin-bottom:8px;"><strong>Name:</strong> <span id="profName">Loading...</span></p>
+        <p style="margin-bottom:8px;"><strong>Email:</strong> <span id="profEmail">Loading...</span></p>
+        <p style="margin-bottom:8px;"><strong>Role:</strong> <span id="profRole" style="text-transform:capitalize;">Loading...</span></p>
+        <p><strong>Joined On:</strong> <span id="profDate">Loading...</span></p>
+      </div>
+
+      <div class="card" style="max-width:600px;">
+        <h3 style="margin-bottom:16px;">🔒 Change Password</h3>
+        <form id="passwordForm">
+          <div class="form-group">
+            <label for="currentPassword">Current Password</label>
+            <input type="password" id="currentPassword" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label for="newPassword">New Password</label>
+            <input type="password" id="newPassword" class="form-control" minlength="6" required />
+          </div>
+          <button type="submit" class="btn">Update Password</button>
+        </form>
+        <p class="msg" id="passMsg"></p>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    requireAuth('student');
+
+    async function loadProfile() {
+      try {
+        const res = await fetch(`${API_BASE}/auth/profile`, {
+          headers: { Authorization: `Bearer ${getToken()}` }
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+          document.getElementById('profName').textContent = data.name;
+          document.getElementById('profEmail').textContent = data.email;
+          document.getElementById('profRole').textContent = data.role;
+          document.getElementById('profDate').textContent = formatDate(data.createdAt);
+        }
+      } catch (err) {
+        console.error('Error loading profile:', err);
+      }
+    }
+
+    document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('passMsg');
+      msg.textContent = '';
+
+      const currentPassword = document.getElementById('currentPassword').value;
+      const newPassword = document.getElementById('newPassword').value;
+
+      try {
+        const res = await fetch(`${API_BASE}/auth/change-password`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${getToken()}`
+          },
+          body: JSON.stringify({ currentPassword, newPassword })
+        });
+        const data = await res.json();
+
+        msg.className = res.ok ? 'msg success' : 'msg error';
+        msg.textContent = data.message;
+
+        if (res.ok) {
+          document.getElementById('passwordForm').reset();
+        }
+      } catch (err) {
+        msg.className = 'msg error';
+        msg.textContent = 'Failed to update password.';
+      }
+    });
+
+    loadProfile();
+  </script>
+</body>
+</html>

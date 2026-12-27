@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Status Tracking - College Complaint System</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🎓 College Complaint Management System</div>
+    <div class="user-info" id="navUserName">Hello, Student</div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <a href="dashboard.html">🏠 Dashboard</a>
+      <a href="submit.html">📝 Submit Complaint</a>
+      <a href="complaints.html">📋 My Complaints</a>
+      <a href="track.html" class="active">🔍 Status Tracking</a>
+      <a href="profile.html">👤 Profile</a>
+      <a href="#" onclick="logout()">🚪 Logout</a>
+    </aside>
+
+    <main class="main-content">
+      <div class="card" style="max-width:650px;">
+        <h2 style="margin-bottom:20px;">🔍 Complaint Status Tracking</h2>
+
+        <form id="trackForm" style="display:flex; gap:10px; margin-bottom:20px;">
+          <input type="text" id="trackId" class="form-control" placeholder="Enter Complaint ID (e.g., CMP001)" required />
+          <button type="submit" class="btn" style="white-space:nowrap;">Check Status</button>
+        </form>
+
+        <div id="trackResult" style="display:none; background:#f4fbf6; border:1px solid #c8e6c9; border-radius:10px; padding:20px; text-align:center;">
+          <h3 id="resId" style="margin-bottom:8px;"></h3>
+          <p id="resDesc" style="color:#444; margin-bottom:12px;"></p>
+          <p><strong>Status:</strong> <span id="resStatus" class="badge"></span></p>
+          <p id="resRemark" style="color:#555; margin-top:10px; font-style:italic;"></p>
+
+          <div id="resImageWrap" style="margin-top:14px; display:none;">
+            <a id="resImageLink" href="#" target="_blank">
+              <img id="resImage" src="" alt="Complaint Attachment" style="max-width:100%; max-height:220px; border-radius:8px; border:1px solid #ddd;" />
+            </a>
+          </div>
+        </div>
+
+        <p class="msg" id="trackMsg"></p>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    requireAuth('student');
+
+    document.getElementById('trackForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('trackId').value.trim();
+      const resultBox = document.getElementById('trackResult');
+      const msg = document.getElementById('trackMsg');
+
+      resultBox.style.display = 'none';
+      msg.textContent = '';
+
+      try {
+        const res = await fetch(`${API_BASE}/complaints/track/${id}`, {
+          headers: { Authorization: `Bearer ${getToken()}` }
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          msg.className = 'msg error';
+          msg.textContent = data.message;
+          return;
+        }
+
+        document.getElementById('resId').textContent = `Complaint ID: ${data.complaintId}`;
+        document.getElementById('resDesc').textContent = `Description: ${data.description}`;
+        const statusEl = document.getElementById('resStatus');
+        statusEl.textContent = data.status;
+        statusEl.className = `badge ${formatStatusClass(data.status)}`;
+
+        document.getElementById('resRemark').textContent = data.adminRemark
+          ? `Admin Remark: ${data.adminRemark}`
+          : '';
+
+        const imgWrap = document.getElementById('resImageWrap');
+        if (data.imageUrl) {
+          const fullUrl = `${BACKEND_URL}${data.imageUrl}`;
+          document.getElementById('resImage').src = fullUrl;
+          document.getElementById('resImageLink').href = fullUrl;
+          imgWrap.style.display = 'block';
+        } else {
+          imgWrap.style.display = 'none';
+        }
+
+        resultBox.style.display = 'block';
+      } catch (err) {
+        msg.className = 'msg error';
+        msg.textContent = 'Error tracking complaint.';
+      }
+    });
+  </script>
+</body>
+</html>

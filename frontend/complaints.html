@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Complaints - College Complaint System</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    .btn-sm { padding: 6px 10px; font-size: 0.82rem; }
+    .btn-edit { background: #1976d2; }
+    .btn-edit:hover { background: #1565c0; }
+    .btn-delete { background: #d32f2f; }
+    .btn-delete:hover { background: #b71c1c; }
+
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+    .modal-box {
+      background: #fff;
+      padding: 24px;
+      border-radius: 12px;
+      width: 90%;
+      max-width: 480px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🎓 College Complaint Management System</div>
+    <div class="user-info" id="navUserName">Hello, Student</div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <a href="dashboard.html">🏠 Dashboard</a>
+      <a href="submit.html">📝 Submit Complaint</a>
+      <a href="complaints.html" class="active">📋 My Complaints</a>
+      <a href="track.html">🔍 Status Tracking</a>
+      <a href="profile.html">👤 Profile</a>
+      <a href="#" onclick="logout()">🚪 Logout</a>
+    </aside>
+
+    <main class="main-content">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+          <h2>📋 My Complaints</h2>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <input
+              type="text"
+              id="studentSearchInput"
+              class="form-control"
+              placeholder="Search ID, type, or issue..."
+              style="width:230px;"
+              oninput="applyStudentFilters()"
+            />
+            <select id="studentStatusFilter" class="form-control" style="width:160px;" onchange="applyStudentFilters()">
+              <option value="All">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Resolved">Resolved</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Complaint ID</th>
+                <th>Type</th>
+                <th>Description</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Admin Remark</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="complaintsTableBody">
+              <tr><td colspan="8" style="text-align:center;">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination" id="studentPagination"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Edit Complaint Modal -->
+  <div class="modal-overlay" id="editModal">
+    <div class="modal-box">
+      <h3 style="margin-bottom:16px;">✏️ Edit Complaint</h3>
+      <form id="editForm">
+        <input type="hidden" id="editId" />
+        <div class="form-group">
+          <label for="editType">Complaint Type</label>
+          <select id="editType" class="form-control" required>
+            <option value="Infrastructure">Infrastructure</option>
+            <option value="Facilities">Facilities</option>
+            <option value="Library">Library</option>
+            <option value="Academics">Academics</option>
+            <option value="Hostel">Hostel</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="editDescription">Description</label>
+          <textarea id="editDescription" rows="4" class="form-control" required></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" class="btn" style="background:#777;" onclick="closeEditModal()">Cancel</button>
+          <button type="submit" class="btn">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-overlay" id="deleteModal">
+    <div class="modal-box" style="max-width:400px; text-align:center;">
+      <div style="font-size:2.6rem; margin-bottom:10px;">⚠️</div>
+      <h3 style="color:#d32f2f; margin-bottom:8px;">Delete Complaint?</h3>
+      <p style="color:#555; margin-bottom:22px; font-size:0.95rem;">
+        Are you sure you want to delete <strong id="deleteComplaintCode"></strong>? This action cannot be undone.
+      </p>
+      <div style="display:flex; justify-content:center; gap:12px;">
+        <button type="button" class="btn" style="background:#777;" onclick="closeDeleteModal()">Cancel</button>
+        <button type="button" class="btn btn-delete" onclick="confirmDelete()">Yes, Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    requireAuth('student');
+
+    let myComplaints = [];
+    let filteredComplaints = [];
+    let deleteTargetId = null;
+    let currentPage = 1;
+    const ITEMS_PER_PAGE = 8;
+
+    async function loadMyComplaints() {
+      const tbody = document.getElementById('complaintsTableBody');
+      try {
+        const res = await fetch(`${API_BASE}/complaints/my`, {
+          headers: { Authorization: `Bearer ${getToken()}` }
+        });
+        const data = await res.json();
+
+        if (!res.ok || data.complaints.length === 0) {
+          myComplaints = [];
+          filteredComplaints = [];
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">No complaints submitted yet.</td></tr>';
+          document.getElementById('studentPagination').innerHTML = '';
+          return;
+        }
+
+        myComplaints = data.complaints;
+        applyStudentFilters(false);
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:red;">Failed to load complaints.</td></tr>';
+      }
+    }
+
+    function applyStudentFilters(resetPage = true) {
+      const query = document.getElementById('studentSearchInput').value.trim().toLowerCase();
+      const status = document.getElementById('studentStatusFilter').value;
+
+      filteredComplaints = myComplaints.filter((c) => {
+        const matchesStatus = status === 'All' || c.status === status;
+        const matchesQuery =
+          !query ||
+          c.complaintId.toLowerCase().includes(query) ||
+          c.type.toLowerCase().includes(query) ||
+          c.description.toLowerCase().includes(query);
+
+        return matchesStatus && matchesQuery;
+      });
+
+      if (resetPage) currentPage = 1;
+      renderStudentPage();
+    }
+
+    function renderStudentPage() {
+      const tbody = document.getElementById('complaintsTableBody');
+      const totalItems = filteredComplaints.length;
+      const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE) || 1;
+
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      if (totalItems === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">No matching complaints found.</td></tr>';
+        document.getElementById('studentPagination').innerHTML = '';
+        return;
+      }
+
+      const start = (currentPage - 1) * ITEMS_PER_PAGE;
+      const pageItems = filteredComplaints.slice(start, start + ITEMS_PER_PAGE);
+
+      tbody.innerHTML = pageItems
+        .map((c, index) => `
+          <tr>
+            <td>${start + index + 1}</td>
+            <td style="white-space:nowrap;"><strong>${c.complaintId}</strong></td>
+            <td>${c.type}</td>
+            <td>${c.description}</td>
+            <td style="white-space:nowrap;">${formatDate(c.createdAt)}</td>
+            <td><span class="badge ${formatStatusClass(c.status)}">${c.status}</span></td>
+            <td>${c.adminRemark || '—'}</td>
+            <td>
+              ${
+                c.status === 'Pending'
+                  ? `<div class="action-cell">
+                      <button class="btn btn-sm btn-edit" onclick="openEditModal('${c._id}')">Edit</button>
+                      <button class="btn btn-sm btn-delete" onclick="openDeleteModal('${c._id}', '${c.complaintId}')">Delete</button>
+                    </div>`
+                  : '<span style="color:#999; font-size:0.85rem;">Locked</span>'
+              }
+            </td>
+          </tr>
+        `)
+        .join('');
+
+      const container = document.getElementById('studentPagination');
+      const end = Math.min(currentPage * ITEMS_PER_PAGE, totalItems);
+      let buttons = `<button class="page-btn" ${currentPage === 1 ? 'disabled' : ''} onclick="goToStudentPage(${currentPage - 1})">Prev</button>`;
+      for (let i = 1; i <= totalPages; i++) {
+        buttons += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="goToStudentPage(${i})">${i}</button>`;
+      }
+      buttons += `<button class="page-btn" ${currentPage === totalPages ? 'disabled' : ''} onclick="goToStudentPage(${currentPage + 1})">Next</button>`;
+
+      container.innerHTML = `
+        <div class="pagination-info">Showing ${start + 1}–${end} of ${totalItems} complaints</div>
+        <div class="pagination-controls">${buttons}</div>
+      `;
+    }
+
+    function goToStudentPage(page) {
+      currentPage = page;
+      renderStudentPage();
+    }
+
+    function openEditModal(id) {
+      const complaint = myComplaints.find((c) => c._id === id);
+      if (!complaint) return;
+
+      document.getElementById('editId').value = complaint._id;
+      document.getElementById('editType').value = complaint.type;
+      document.getElementById('editDescription').value = complaint.description;
+      document.getElementById('editModal').style.display = 'flex';
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').style.display = 'none';
+    }
+
+    document.getElementById('editForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editId').value;
+      const type = document.getElementById('editType').value;
+      const description = document.getElementById('editDescription').value.trim();
+
+      try {
+        const res = await fetch(`${API_BASE}/complaints/${id}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${getToken()}`
+          },
+          body: JSON.stringify({ type, description })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          alert(data.message);
+          return;
+        }
+
+        closeEditModal();
+        loadMyComplaints();
+      } catch (err) {
+        alert('Error updating complaint.');
+      }
+    });
+
+    function openDeleteModal(id, complaintCode) {
+      deleteTargetId = id;
+      document.getElementById('deleteComplaintCode').textContent = complaintCode;
+      document.getElementById('deleteModal').style.display = 'flex';
+    }
+
+    function closeDeleteModal() {
+      deleteTargetId = null;
+      document.getElementById('deleteModal').style.display = 'none';
+    }
+
+    async function confirmDelete() {
+      if (!deleteTargetId) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/complaints/${deleteTargetId}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${getToken()}` }
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          alert(data.message);
+          return;
+        }
+
+        closeDeleteModal();
+        loadMyComplaints();
+      } catch (err) {
+        alert('Error deleting complaint.');
+      }
+    }
+
+    loadMyComplaints();
+  </script>
+</body>
+</html>

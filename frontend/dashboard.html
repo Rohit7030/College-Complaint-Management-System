@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Dashboard - College Complaint System</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🎓 College Complaint Management System</div>
+    <div class="user-info" id="navUserName">Hello, Student</div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <a href="dashboard.html" class="active">🏠 Dashboard</a>
+      <a href="submit.html">📝 Submit Complaint</a>
+      <a href="complaints.html">📋 My Complaints</a>
+      <a href="track.html">🔍 Status Tracking</a>
+      <a href="profile.html">👤 Profile</a>
+      <a href="#" onclick="logout()">🚪 Logout</a>
+    </aside>
+
+    <main class="main-content">
+      <div class="card">
+        <h2>Welcome Student 👋</h2>
+        <p style="color:#666; margin-top:6px;">Track your complaints and stay updated.</p>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <h3>Total Complaints</h3>
+          <div class="count" id="statTotal">0</div>
+        </div>
+        <div class="stat-card" style="border-top-color:#f57f17;">
+          <h3>In Progress</h3>
+          <div class="count" id="statInProgress">0</div>
+        </div>
+        <div class="stat-card" style="border-top-color:#2e7d32;">
+          <h3>Resolved</h3>
+          <div class="count" id="statResolved">0</div>
+        </div>
+        <div class="stat-card" style="border-top-color:#1565c0;">
+          <h3>Pending</h3>
+          <div class="count" id="statPending">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:14px;">Quick Actions</h3>
+        <a href="submit.html" class="btn">➕ Submit a Complaint</a>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    requireAuth('student');
+
+    async function loadDashboard() {
+      try {
+        const res = await fetch(`${API_BASE}/complaints/my`, {
+          headers: { Authorization: `Bearer ${getToken()}` }
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+          document.getElementById('statTotal').textContent = data.stats.total;
+          document.getElementById('statInProgress').textContent = data.stats.inProgress;
+          document.getElementById('statResolved').textContent = data.stats.resolved;
+          document.getElementById('statPending').textContent = data.stats.pending;
+        }
+      } catch (err) {
+        console.error('Failed to load stats:', err);
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

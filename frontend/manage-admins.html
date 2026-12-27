@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manage Admins - College Complaint System</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🎓 College Complaint Management System</div>
+    <div class="user-info" id="navUserName">Admin</div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <a href="admin.html">📊 Admin Dashboard</a>
+      <a href="manage-admins.html" class="active">👨‍🏫 Manage Admins</a>
+      <a href="#" onclick="logout()">🚪 Logout</a>
+    </aside>
+
+    <main class="main-content">
+      <div class="card" style="max-width:600px;">
+        <h2 style="margin-bottom:16px;">➕ Add New Teacher / Admin</h2>
+        <form id="createAdminForm">
+          <div class="form-group">
+            <label for="adminName">Full Name</label>
+            <input type="text" id="adminName" class="form-control" placeholder="e.g., Prof. Sharma" required />
+          </div>
+          <div class="form-group">
+            <label for="adminEmail">Email</label>
+            <input type="email" id="adminEmail" class="form-control" placeholder="e.g., sharma@college.com" required />
+          </div>
+          <div class="form-group">
+            <label for="adminPassword">Temporary Password</label>
+            <input type="password" id="adminPassword" class="form-control" placeholder="Min 6 characters" minlength="6" required />
+          </div>
+          <button type="submit" class="btn">Create Admin Account</button>
+        </form>
+        <p class="msg" id="adminMsg"></p>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-bottom:16px;">👨‍🏫 Existing Admins / Teachers</h2>
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Added On</th>
+              </tr>
+            </thead>
+            <tbody id="adminListBody">
+              <tr><td colspan="4" style="text-align:center;">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    requireAuth('admin');
+
+    async function loadAdmins() {
+      const tbody = document.getElementById('adminListBody');
+      try {
+        const res = await fetch(`${API_BASE}/auth/admin/list`, {
+          headers: { Authorization: `Bearer ${getToken()}` }
+        });
+        const admins = await res.json();
+
+        if (!res.ok || admins.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">No admins found.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = admins
+          .map((a, index) => `
+            <tr>
+              <td>${index + 1}</td>
+              <td><strong>${a.name}</strong></td>
+              <td>${a.email}</td>
+              <td>${formatDate(a.createdAt)}</td>
+            </tr>
+          `)
+          .join('');
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:red;">Failed to load admins.</td></tr>';
+      }
+    }
+
+    document.getElementById('createAdminForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('adminMsg');
+      msg.textContent = '';
+
+      const name = document.getElementById('adminName').value.trim();
+      const email = document.getElementById('adminEmail').value.trim();
+      const password = document.getElementById('adminPassword').value;
+
+      try {
+        const res = await fetch(`${API_BASE}/auth/admin/create`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${getToken()}`
+          },
+          body: JSON.stringify({ name, email, password })
+        });
+        const data = await res.json();
+
+        msg.className = res.ok ? 'msg success' : 'msg error';
+        msg.textContent = data.message;
+
+        if (res.ok) {
+          document.getElementById('createAdminForm').reset();
+          loadAdmins();
+        }
+      } catch (err) {
+        msg.className = 'msg error';
+        msg.textContent = 'Failed to create admin account.';
+      }
+    });
+
+    loadAdmins();
+  </script>
+</body>
+</html>

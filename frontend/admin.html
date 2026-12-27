@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Dashboard - College Complaint System</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <style>
+      .btn-delete {
+        background: #d32f2f;
+      }
+      .btn-delete:hover {
+        background: #b71c1c;
+      }
+
+      .modal-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        justify-content: center;
+        align-items: center;
+        z-index: 1000;
+      }
+      .modal-box {
+        background: #fff;
+        padding: 24px;
+        border-radius: 12px;
+        width: 90%;
+        max-width: 400px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        text-align: center;
+      }
+      input[type="checkbox"] {
+        width: 16px;
+        height: 16px;
+        cursor: pointer;
+        accent-color: #e91e63;
+      }
+      input[type="checkbox"]:disabled {
+        cursor: not-allowed;
+        opacity: 0.35;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">🎓 College Complaint Management System</div>
+      <div class="user-info" id="navUserName">Admin</div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <a href="admin.html" class="active">📊 Admin Dashboard</a>
+        <a href="manage-admins.html">👨‍🏫 Manage Admins</a>
+        <a href="#" onclick="logout()">🚪 Logout</a>
+      </aside>
+
+      <main class="main-content">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3>Total Complaints</h3>
+            <div class="count" id="adminTotal">0</div>
+          </div>
+          <div class="stat-card" style="border-top-color: #f57f17">
+            <h3>In Progress</h3>
+            <div class="count" id="adminInProgress">0</div>
+          </div>
+          <div class="stat-card" style="border-top-color: #2e7d32">
+            <h3>Resolved</h3>
+            <div class="count" id="adminResolved">0</div>
+          </div>
+          <div class="stat-card" style="border-top-color: #1565c0">
+            <h3>Pending</h3>
+            <div class="count" id="adminPending">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: 12px;
+              margin-bottom: 16px;
+            "
+          >
+            <h2>Manage All Complaints</h2>
+
+            <div
+              style="
+                display: flex;
+                gap: 10px;
+                flex-wrap: wrap;
+                align-items: center;
+              "
+            >
+              <button
+                id="bulkDeleteBtn"
+                class="btn btn-delete"
+                style="display: none; padding: 9px 14px"
+                onclick="openBulkDeleteModal()"
+              >
+                🗑️ Delete Selected (<span id="selectedCount">0</span>)
+              </button>
+
+              <input
+                type="text"
+                id="searchInput"
+                class="form-control"
+                placeholder="Search ID, student, or issue..."
+                style="width: 220px"
+                oninput="applyFilters()"
+              />
+              <select
+                id="statusFilter"
+                class="form-control"
+                style="width: 155px"
+                onchange="applyFilters()"
+              >
+                <option value="All">All Statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Resolved">Resolved</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 36px; text-align: center">
+                    <input
+                      type="checkbox"
+                      id="selectAllResolved"
+                      title="Select all Resolved complaints on this page"
+                      onchange="toggleSelectAll(this.checked)"
+                    />
+                  </th>
+                  <th>Complaint ID</th>
+                  <th>Student</th>
+                  <th>Type</th>
+                  <th>Description</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                  <th>Admin Remark</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="adminTableBody">
+                <tr>
+                  <td colspan="9" style="text-align: center">Loading...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pagination" id="adminPagination"></div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Bulk Delete Confirmation Modal -->
+    <div class="modal-overlay" id="bulkDeleteModal">
+      <div class="modal-box">
+        <div style="font-size: 2.6rem; margin-bottom: 10px">⚠️</div>
+        <h3 style="color: #d32f2f; margin-bottom: 8px">
+          Delete Resolved Complaints?
+        </h3>
+        <p style="color: #555; margin-bottom: 22px; font-size: 0.95rem">
+          Are you sure you want to permanently delete
+          <strong id="modalDeleteCount">0</strong> resolved complaint(s)? This
+          cannot be undone.
+        </p>
+        <div style="display: flex; justify-content: center; gap: 12px">
+          <button
+            type="button"
+            class="btn"
+            style="background: #777"
+            onclick="closeBulkDeleteModal()"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn btn-delete"
+            onclick="confirmBulkDelete()"
+          >
+            Yes, Delete All
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script>
+      requireAuth("admin");
+
+      let allComplaints = [];
+      let filteredComplaints = [];
+      let currentPageItems = [];
+      let selectedIds = new Set();
+      let currentPage = 1;
+      const ITEMS_PER_PAGE = 5;
+
+      async function loadAdminDashboard() {
+        const tbody = document.getElementById("adminTableBody");
+        try {
+          const res = await fetch(`${API_BASE}/complaints/admin/all`, {
+            headers: { Authorization: `Bearer ${getToken()}` },
+          });
+          const data = await res.json();
+
+          if (!res.ok) return;
+
+          document.getElementById("adminTotal").textContent = data.stats.total;
+          document.getElementById("adminInProgress").textContent =
+            data.stats.inProgress;
+          document.getElementById("adminResolved").textContent =
+            data.stats.resolved;
+          document.getElementById("adminPending").textContent =
+            data.stats.pending;
+
+          allComplaints = data.complaints;
+          selectedIds.clear();
+          updateBulkDeleteUI();
+          applyFilters(false);
+        } catch (err) {
+          tbody.innerHTML =
+            '<tr><td colspan="9" style="text-align:center; color:red;">Failed to load complaints.</td></tr>';
+        }
+      }
+
+      function applyFilters(resetPage = true) {
+        const query = document
+          .getElementById("searchInput")
+          .value.trim()
+          .toLowerCase();
+        const status = document.getElementById("statusFilter").value;
+
+        filteredComplaints = allComplaints.filter((c) => {
+          const matchesStatus = status === "All" || c.status === status;
+          const studentName = c.student ? c.student.name.toLowerCase() : "";
+          const matchesQuery =
+            !query ||
+            c.complaintId.toLowerCase().includes(query) ||
+            studentName.includes(query) ||
+            c.type.toLowerCase().includes(query) ||
+            c.description.toLowerCase().includes(query);
+
+          return matchesStatus && matchesQuery;
+        });
+
+        if (resetPage) {
+          currentPage = 1;
+          selectedIds.clear();
+          updateBulkDeleteUI();
+        }
+        renderPage();
+      }
+
+      function renderPage() {
+        const tbody = document.getElementById("adminTableBody");
+        const totalItems = filteredComplaints.length;
+        const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE) || 1;
+
+        if (currentPage > totalPages) currentPage = totalPages;
+
+        if (totalItems === 0) {
+          currentPageItems = [];
+          tbody.innerHTML =
+            '<tr><td colspan="9" style="text-align:center;">No matching complaints found.</td></tr>';
+          document.getElementById("adminPagination").innerHTML = "";
+          syncSelectAllCheckbox();
+          return;
+        }
+
+        const start = (currentPage - 1) * ITEMS_PER_PAGE;
+        currentPageItems = filteredComplaints.slice(
+          start,
+          start + ITEMS_PER_PAGE,
+        );
+
+        tbody.innerHTML = currentPageItems
+          .map((c) => {
+            const isResolved = c.status === "Resolved";
+            const isChecked = selectedIds.has(c._id);
+
+            return `
+            <tr>
+              <td style="text-align:center;">
+                <input
+                  type="checkbox"
+                  ${isResolved ? "" : "disabled"}
+                  ${isChecked ? "checked" : ""}
+                  title="${isResolved ? "Select to delete" : "Only Resolved complaints can be deleted"}"
+                  onchange="toggleRowSelection('${c._id}', this.checked)"
+                />
+              </td>
+              <td style="white-space:nowrap;"><strong>${c.complaintId}</strong></td>
+              <td>${c.student ? c.student.name : "Unknown"}</td>
+              <td>${c.type}</td>
+              <td>
+                ${c.description}
+               ${
+                  c.imageUrl
+                  ? `<div style="margin-top:4px;"><a href="http://localhost:5000${c.imageUrl}" target="_blank" style="color:#e91e63; font-size:0.82rem; font-weight:600; text-decoration:none;">📷 View Photo</a></div>`
+                  : ""
+                }
+              </td>
+              <td style="white-space:nowrap;">${formatDate(c.createdAt)}</td>
+              <td><span class="badge ${formatStatusClass(c.status)}">${c.status}</span></td>
+              <td>
+                <input
+                  type="text"
+                  id="remark-${c._id}"
+                  class="form-control remark-input"
+                  placeholder="Add note..."
+                  value="${c.adminRemark || ""}"
+                />
+              </td>
+              <td>
+                <div class="action-cell">
+                  <select id="status-${c._id}" class="form-control" style="padding:7px; width:115px;">
+                    <option value="Pending" ${c.status === "Pending" ? "selected" : ""}>Pending</option>
+                    <option value="In Progress" ${c.status === "In Progress" ? "selected" : ""}>In Progress</option>
+                    <option value="Resolved" ${c.status === "Resolved" ? "selected" : ""}>Resolved</option>
+                  </select>
+                  <button class="btn" style="padding:7px 14px;" onclick="updateComplaint('${c._id}')">Save</button>
+                </div>
+              </td>
+            </tr>
+          `;
+          })
+          .join("");
+
+        syncSelectAllCheckbox();
+        renderPaginationControls("adminPagination", totalItems, totalPages);
+      }
+
+      function toggleRowSelection(id, checked) {
+        if (checked) {
+          selectedIds.add(id);
+        } else {
+          selectedIds.delete(id);
+        }
+        updateBulkDeleteUI();
+        syncSelectAllCheckbox();
+      }
+
+      function toggleSelectAll(checked) {
+        const resolvedOnPage = currentPageItems.filter(
+          (c) => c.status === "Resolved",
+        );
+        resolvedOnPage.forEach((c) => {
+          if (checked) {
+            selectedIds.add(c._id);
+          } else {
+            selectedIds.delete(c._id);
+          }
+        });
+        updateBulkDeleteUI();
+        renderPage();
+      }
+
+      function syncSelectAllCheckbox() {
+        const selectAllEl = document.getElementById("selectAllResolved");
+        const resolvedOnPage = currentPageItems.filter(
+          (c) => c.status === "Resolved",
+        );
+
+        if (resolvedOnPage.length === 0) {
+          selectAllEl.checked = false;
+          selectAllEl.disabled = true;
+        } else {
+          selectAllEl.disabled = false;
+          selectAllEl.checked = resolvedOnPage.every((c) =>
+            selectedIds.has(c._id),
+          );
+        }
+      }
+
+      function updateBulkDeleteUI() {
+        const btn = document.getElementById("bulkDeleteBtn");
+        const countEl = document.getElementById("selectedCount");
+        countEl.textContent = selectedIds.size;
+        btn.style.display = selectedIds.size > 0 ? "inline-block" : "none";
+      }
+
+      function openBulkDeleteModal() {
+        document.getElementById("modalDeleteCount").textContent =
+          selectedIds.size;
+        document.getElementById("bulkDeleteModal").style.display = "flex";
+      }
+
+      function closeBulkDeleteModal() {
+        document.getElementById("bulkDeleteModal").style.display = "none";
+      }
+
+      async function confirmBulkDelete() {
+        if (selectedIds.size === 0) return;
+
+        try {
+          const res = await fetch(`${API_BASE}/complaints/admin/bulk-delete`, {
+            method: "DELETE",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${getToken()}`,
+            },
+            body: JSON.stringify({ ids: Array.from(selectedIds) }),
+          });
+          const data = await res.json();
+
+          if (!res.ok) {
+            alert(data.message);
+            return;
+          }
+
+          closeBulkDeleteModal();
+          loadAdminDashboard();
+        } catch (err) {
+          alert("Failed to delete selected complaints.");
+        }
+      }
+
+      function renderPaginationControls(containerId, totalItems, totalPages) {
+        const container = document.getElementById(containerId);
+        const start = (currentPage - 1) * ITEMS_PER_PAGE + 1;
+        const end = Math.min(currentPage * ITEMS_PER_PAGE, totalItems);
+
+        let buttons = `<button class="page-btn" ${currentPage === 1 ? "disabled" : ""} onclick="goToPage(${currentPage - 1})">Prev</button>`;
+        for (let i = 1; i <= totalPages; i++) {
+          buttons += `<button class="page-btn ${i === currentPage ? "active" : ""}" onclick="goToPage(${i})">${i}</button>`;
+        }
+        buttons += `<button class="page-btn" ${currentPage === totalPages ? "disabled" : ""} onclick="goToPage(${currentPage + 1})">Next</button>`;
+
+        container.innerHTML = `
+        <div class="pagination-info">Showing ${start}–${end} of ${totalItems} complaints</div>
+        <div class="pagination-controls">${buttons}</div>
+      `;
+      }
+
+      function goToPage(page) {
+        currentPage = page;
+        renderPage();
+      }
+
+      async function updateComplaint(id) {
+        const newStatus = document.getElementById(`status-${id}`).value;
+        const adminRemark = document
+          .getElementById(`remark-${id}`)
+          .value.trim();
+
+        try {
+          const res = await fetch(`${API_BASE}/complaints/admin/${id}/status`, {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${getToken()}`,
+            },
+            body: JSON.stringify({ status: newStatus, adminRemark }),
+          });
+
+          if (res.ok) {
+            loadAdminDashboard();
+          }
+        } catch (err) {
+          alert("Failed to update complaint");
+        }
+      }
+
+      loadAdminDashboard();
+    </script>
+  </body>
+</html>
