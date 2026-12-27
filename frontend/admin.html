@@ -303,14 +303,15 @@
               <td style="white-space:nowrap;"><strong>${c.complaintId}</strong></td>
               <td>${c.student ? c.student.name : "Unknown"}</td>
               <td>${c.type}</td>
-              <td>
-                ${c.description}
-               ${
-                  c.imageUrl
-                  ? `<div style="margin-top:4px;"><a href="http://localhost:5000${c.imageUrl}" target="_blank" style="color:#e91e63; font-size:0.82rem; font-weight:600; text-decoration:none;">📷 View Photo</a></div>`
-                  : ""
-                }
-              </td>
+             <td>
+  ${c.description}
+  ${
+    c.imageUrl
+      ? `<div style="margin-top:4px;"><a href="${BACKEND_URL}${c.imageUrl}" target="_blank" style="color:#e91e63; font-size:0.82rem; font-weight:600; text-decoration:none;">📷 View Photo</a></div>`
+      : ""
+  }
+</td>
+
               <td style="white-space:nowrap;">${formatDate(c.createdAt)}</td>
               <td><span class="badge ${formatStatusClass(c.status)}">${c.status}</span></td>
               <td>
