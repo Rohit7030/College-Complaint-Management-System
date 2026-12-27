@@ -1,4 +1,4 @@
-const BACKEND_URL = 'http://localhost:5000'; // Change this to your Render URL after deploying
+const BACKEND_URL = 'https://college-complaint-api-q3lo.onrender.com'; // Change this to your Render URL after deploying
 const API_BASE = `${BACKEND_URL}/api`;
 
 function getToken() {
